@@ -1,0 +1,5 @@
+dist/
+.gocache/
+coverage.out
+demo.md
+.DS_Store

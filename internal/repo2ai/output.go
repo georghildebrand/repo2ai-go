@@ -52,19 +52,7 @@ func DefaultOutputFilename(repoPath string) string {
 }
 
 func copyToClipboard(content string) error {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("pbcopy")
-	case "windows":
-		cmd = exec.Command("clip")
-	default:
-		if _, err := exec.LookPath("wl-copy"); err == nil {
-			cmd = exec.Command("wl-copy")
-		} else {
-			cmd = exec.Command("xclip", "-selection", "clipboard")
-		}
-	}
+	cmd := clipboardCommand()
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -80,4 +68,26 @@ func copyToClipboard(content string) error {
 		return fmt.Errorf("clipboard copy failed: %w", err)
 	}
 	return nil
+}
+
+func clipboardCommand() *exec.Cmd {
+	switch runtime.GOOS {
+	case "darwin":
+		return exec.Command("pbcopy")
+	case "windows":
+		return exec.Command("clip")
+	default:
+		return unixClipboardCommand()
+	}
+}
+
+// unixClipboardCommand picks the first available clipboard helper. Termux comes
+// first because Android has neither a Wayland nor an X11 clipboard.
+func unixClipboardCommand() *exec.Cmd {
+	for _, name := range []string{"termux-clipboard-set", "wl-copy"} {
+		if _, err := exec.LookPath(name); err == nil {
+			return exec.Command(name)
+		}
+	}
+	return exec.Command("xclip", "-selection", "clipboard")
 }
